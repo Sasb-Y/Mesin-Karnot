@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Simulasi Mesin Carnot &amp; Thermo-Duel</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            blue: '#1E3A8A',
+                            sky: '#0284C7',
+                            emerald: '#059669',
+                            amber: '#D97706',
+                            rose: '#E11D48',
+                            purple: '#7C3AED'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Font Awesome Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Plotly.js CDN -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    
+    <!-- Canvas Confetti CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- html2pdf.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- MathJax for rendering math formulas -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: {
+                fontCache: 'global'
+            },
+            startup: {
+                pageReady: () => {
+                    return MathJax.startup.defaultPageReady().then(() => {
+                        return MathJax.typesetPromise();
+                    });
+                }
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .tab-btn.active {
+            color: #1E3A8A;
+            border-bottom-color: #1E3A8A;
+            background-color: #EFF6FF;
+            font-weight: 700;
+        }
+
+        @media print {
+            body {
+                background: white !important;
+                color: black !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-container {
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 1cm;
+            }
+        }
+
+        .print-only {
+            display: none;
+        }
+
+        /* =====================================================================
+           ISOLATED STYLES FOR THERMO-DUEL GAME
+           ===================================================================== */
+        #thermo-duel-wrapper {
+            --bg-main: #090d16;
+            --bg-panel: #131b2e;
+            --border-color: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --accent-hot: #ff3b30;
+            --accent-cold: #00d2ff;
+            --accent-work: #ffcc00;
+            --accent-win: #10b981;
+
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            border-radius: 16px;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            position: relative;
+        }
+
+        #thermo-duel-wrapper * {
+            box-sizing: border-box;
+        }
+
+        #thermo-duel-wrapper .td-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-panel);
+            padding: 12px 20px;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        #thermo-duel-wrapper .td-header h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: var(--accent-work);
+            margin: 0;
+        }
+
+        #thermo-duel-wrapper .btn-reset {
+            background: #ef4444;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            white-space: nowrap;
+        }
+
+        #thermo-duel-wrapper .btn-reset:hover {
+            background: #dc2626;
+        }
+
+        #thermo-duel-wrapper .var {
+            font-family: 'Cambria Math', 'Times New Roman', serif;
+            font-style: italic;
+            font-weight: bold;
+        }
+
+        #thermo-duel-wrapper .math-expr {
+            font-family: 'Cambria Math', 'Segoe UI', sans-serif;
+            letter-spacing: 0.3px;
+        }
+
+        #thermo-duel-wrapper .arena {
+            display: grid;
+            grid-template-columns: 1fr 1.25fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 900px) {
+            #thermo-duel-wrapper .arena {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        #thermo-duel-wrapper .system-box {
+            background: var(--bg-panel);
+            border: 3px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        #thermo-duel-wrapper .system-box.player {
+            border-color: var(--accent-cold);
+        }
+
+        #thermo-duel-wrapper .system-box.ai {
+            border-color: var(--accent-hot);
+        }
+
+        #thermo-duel-wrapper .system-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        #thermo-duel-wrapper .system-header h2 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        #thermo-duel-wrapper .badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            color: #000;
+        }
+
+        #thermo-duel-wrapper .badge-player { background: var(--accent-cold); }
+        #thermo-duel-wrapper .badge-ai { background: var(--accent-hot); color: #fff; }
+
+        #thermo-duel-wrapper .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        #thermo-duel-wrapper .stat-card {
+            background: #090d16;
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        #thermo-duel-wrapper .stat-label {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        #thermo-duel-wrapper .stat-val {
+            font-size: 1.35rem;
+            font-weight: 800;
+        }
+
+        #thermo-duel-wrapper .temp-bar-container {
+            width: 100%;
+            height: 22px;
+            background: #090d16;
+            border: 2px solid var(--border-color);
+            border-radius: 11px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #thermo-duel-wrapper .temp-bar-fill {
+            height: 100%;
+            transition: width 0.4s ease, background-color 0.4s ease;
+        }
+
+        #thermo-duel-wrapper .target-marker {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: #ffffff;
+            box-shadow: 0 0 6px #fff;
+        }
+
+        #thermo-duel-wrapper .physics-monitor {
+            background: #0f172a;
+            border: 3px solid var(--accent-work);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        #thermo-duel-wrapper .formula-box {
+            background: #090d16;
+            border: 1px dashed var(--accent-work);
+            padding: 14px;
+            border-radius: 8px;
+        }
+
+        #thermo-duel-wrapper .formula-title {
+            color: var(--accent-work);
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 6px;
+        }
+
+        #thermo-duel-wrapper .formula-step {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #ffffff;
+        }
+
+        #thermo-duel-wrapper .formula-highlight {
+            display: inline-block;
+            background: #1e293b;
+            color: var(--accent-work);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin-top: 4px;
+        }
+
+        #thermo-duel-wrapper .log-box {
+            background: #090d16;
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 8px;
+            height: 120px;
+            overflow-y: auto;
+            font-size: 0.88rem;
+            line-height: 1.45;
+        }
+
+        #thermo-duel-wrapper .log-entry {
+            margin-bottom: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        #thermo-duel-wrapper .hand-section {
+            background: var(--bg-panel);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        #thermo-duel-wrapper .hand-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        #thermo-duel-wrapper .hand-header h3 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        #thermo-duel-wrapper .cards-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+
+        #thermo-duel-wrapper .card {
+            background: #090d16;
+            border: 2px solid var(--text-secondary);
+            border-radius: 10px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+
+        #thermo-duel-wrapper .card:hover:not(.disabled) {
+            transform: translateY(-5px);
+            border-color: var(--accent-work);
+            box-shadow: 0 6px 16px rgba(255, 204, 0, 0.25);
+        }
+
+        #thermo-duel-wrapper .card.disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        #thermo-duel-wrapper .card-type {
+            font-size: 0.78rem;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            align-self: flex-start;
+        }
+
+        #thermo-duel-wrapper .type-process { background: #2563eb; color: #fff; }
+        #thermo-duel-wrapper .type-law { background: #9333ea; color: #fff; }
+        #thermo-duel-wrapper .type-sabotage { background: #dc2626; color: #fff; }
+
+        #thermo-duel-wrapper .card-title {
+            font-size: 1.05rem;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        #thermo-duel-wrapper .card-eq {
+            background: #1e293b;
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-size: 0.92rem;
+            color: var(--accent-work);
+            font-weight: bold;
+            text-align: center;
+            border: 1px solid #334155;
+        }
+
+        #thermo-duel-wrapper .card-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        #thermo-duel-wrapper .td-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+        }
+
+        #thermo-duel-wrapper .td-modal-content {
+            background: var(--bg-panel);
+            border: 3px solid var(--accent-work);
+            border-radius: 12px;
+            padding: 28px;
+            max-width: 480px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-blue-200">
+
+    <!-- AUDIO BACKSOUND: Late_Night_Problem_Sets.mp3 -->
+    <audio id="bgMusic" src="Late_Night_Problem_Sets.mp3" loop autoplay preload="auto"></audio>
+
+    <!-- HEADER -->
+    <header class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white shadow-md sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-amber-500 p-2 sm:p-2.5 rounded-xl shadow text-slate-900 text-lg sm:text-xl font-black">
+                    <i class="fa-solid fa-fire-flame-curved"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-xl font-extrabold tracking-tight leading-tight">Simulasi Mesin Carnot by Master B</h1>
+                    <p class="text-[10px] sm:text-xs text-blue-200 hidden xs:block">Media Pembelajaran Fisika SMA &mdash; Termodinamika</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Tombol Kontrol Backsound Otomatis -->
+                <button id="bgmToggleBtn" onclick="toggleBgm()" title="Putar / Hentikan Musik Latar Belajar" class="px-3 py-1.5 bg-emerald-400 hover:bg-emerald-300 active:bg-emerald-500 text-slate-900 text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition">
+                    <i id="bgmIcon" class="fa-solid fa-volume-high animate-pulse"></i>
+                    <span id="bgmText" class="hidden sm:inline">Musik On</span>
+                </button>
+
+                <button id="mobileParamBtn" onclick="toggleMobileDrawer()" class="lg:hidden px-3 py-1.5 bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Parameter</span>
+                </button>
+                <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <i class="fa-solid fa-graduation-cap mr-1"></i> Kelas XI SMA
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- MOBILE CONTROL DRAWER -->
+    <div id="mobileDrawerBackdrop" onclick="toggleMobileDrawer()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden transition-opacity lg:hidden"></div>
+    <div id="mobileDrawer" class="fixed inset-y-0 right-0 w-full max-w-xs bg-white z-50 shadow-2xl transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col lg:hidden no-print">
+        <div class="p-4 bg-blue-900 text-white flex items-center justify-between shadow">
+            <h2 class="text-sm font-bold flex items-center gap-2">
+                <i class="fa-solid fa-sliders text-amber-400"></i> Control Panel Parameter
+            </h2>
+            <button onclick="toggleMobileDrawer()" class="w-8 h-8 rounded-full bg-blue-800 hover:bg-blue-700 flex items-center justify-center text-white text-sm">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="p-4 overflow-y-auto flex-grow space-y-5" id="mobileDrawerContent"></div>
+    </div>
+
+    <!-- MAIN WRAPPER -->
+    <div class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 py-4 sm:py-6 flex-grow w-full grid grid-cols-1 lg:grid-cols-12 gap-5 no-print">
+        
+        <!-- DESKTOP SIDEBAR -->
+        <aside id="desktopSidebar" class="hidden lg:flex lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex-col gap-5 h-fit sticky top-20">
+            <div id="desktopControlPanelContainer" class="space-y-5 w-full"></div>
+        </aside>
+
+        <!-- MAIN TABS -->
+        <main id="mainContentArea" class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+            <div class="flex border-b border-slate-200 bg-slate-50/80 overflow-x-auto no-scrollbar touch-pan-x">
+                <button onclick="switchTab('tab1')" id="btn-tab1" class="tab-btn active px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent transition whitespace-nowrap flex items-center gap-1.5">
+                    <i class="fa-solid fa-chart-area text-blue-600"></i> 📊 Simulasi P-V
+                </button>
+                <button onclick="switchTab('tab2')" id="btn-tab2" class="tab-btn px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition whitespace-nowrap flex items-center gap-1.5">
+                    <i class="fa-solid fa-bolt text-amber-500"></i> ⚡ Analisis Energi
+                </button>
+                <button onclick="switchTab('tab3')" id="btn-tab3" class="tab-btn px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition whitespace-nowrap flex items-center gap-1.5">
+                    <i class="fa-solid fa-book-open text-emerald-600"></i> 📖 Teori Fisika
+                </button>
+                <button onclick="switchTab('tab6')" id="btn-tab6" class="tab-btn px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition whitespace-nowrap flex items-center gap-1.5">
+                    <i class="fa-solid fa-gamepad text-indigo-600"></i> 🎮 Game Duel
+                </button>
+                <button onclick="switchTab('tab4')" id="btn-tab4" class="tab-btn px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition whitespace-nowrap flex items-center gap-1.5">
+                    <i class="fa-solid fa-puzzle-piece text-purple-600"></i> 🧩 Kuis (10 Soal)
+                </button>
+                <button onclick="switchTab('tab5')" id="btn-tab5" class="tab-btn px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition whitespace-nowrap flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-pen text-rose-600"></i> 📝 LKPD &amp; Cetak
+                </button>
+            </div>
+
+            <div class="p-3 sm:p-5 flex-grow">
+                <!-- TAB 1: SIMULASI P-V -->
+                <div id="tab1" class="tab-content block space-y-4 sm:space-y-5">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                        <div class="bg-emerald-50 border border-emerald-200/70 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-center shadow-sm">
+                            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 block mb-0.5 sm:mb-1">Efisiensi ($\eta$)</span>
+                            <span id="metricEta" class="text-lg sm:text-2xl font-black text-emerald-800 font-mono">40.00%</span>
+                            <span class="text-[9px] sm:text-[10px] text-emerald-600 block mt-0.5 font-medium">Maksimum Ideal</span>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-200/70 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-center shadow-sm">
+                            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-blue-700 block mb-0.5 sm:mb-1">Usaha ($W$)</span>
+                            <span id="metricW" class="text-lg sm:text-2xl font-black text-blue-800 font-mono">1152.5 J</span>
+                            <span class="text-[9px] sm:text-[10px] text-blue-600 block mt-0.5 font-medium">$W = Q_h - Q_c$</span>
+                        </div>
+                        <div class="bg-rose-50 border border-rose-200/70 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-center shadow-sm">
+                            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-700 block mb-0.5 sm:mb-1">Kalor Masuk ($Q_h$)</span>
+                            <span id="metricQh" class="text-lg sm:text-2xl font-black text-rose-800 font-mono">2881.3 J</span>
+                            <span class="text-[9px] sm:text-[10px] text-rose-600 block mt-0.5 font-medium">Reservoir Panas</span>
+                        </div>
+                        <div class="bg-sky-50 border border-sky-200/70 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl text-center shadow-sm">
+                            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-sky-700 block mb-0.5 sm:mb-1">Kalor Buang ($Q_c$)</span>
+                            <span id="metricQc" class="text-lg sm:text-2xl font-black text-sky-800 font-mono">1728.8 J</span>
+                            <span class="text-[9px] sm:text-[10px] text-sky-600 block mt-0.5 font-medium">Reservoir Dingin</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-inner relative">
+                        <div id="pvPlot" class="w-full h-64 sm:h-80 md:h-96"></div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                        <div class="px-3 py-2 bg-slate-100/80 border-b border-slate-200 flex justify-between items-center">
+                            <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">📌 4 Titik Keadaan Mesin Carnot</h3>
+                            <span class="text-[10px] text-slate-500 font-mono">Reversibel Ideal</span>
+                        </div>
+                        <div class="overflow-x-auto no-scrollbar">
+                            <table class="w-full text-xs text-left text-slate-700 min-w-[340px]">
+                                <thead class="bg-slate-50 text-slate-600 uppercase font-bold text-[10px] border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-2.5 py-2">Keadaan</th>
+                                        <th class="px-2.5 py-2">Tekanan $P$ ($\text{Pa}$)</th>
+                                        <th class="px-2.5 py-2">Volume $V$ ($\text{m}^3$)</th>
+                                        <th class="px-2.5 py-2">Suhu $T$ ($\text{K}$)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stateTableBody" class="divide-y divide-slate-100 font-mono"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: ANALISIS ENERGI -->
+                <div id="tab2" class="tab-content hidden space-y-4 sm:space-y-6">
+                    <div class="border-b border-slate-100 pb-2.5">
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">⚡ Analisis Energi &amp; Flow Diagram</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Visualisasi aliran energi kalor diserap, kalor terbuang, dan usaha mekanik.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-center">
+                        <div class="md:col-span-7 bg-slate-900 p-3 sm:p-4 rounded-2xl shadow-md text-white flex flex-col items-center justify-center">
+                            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Diagram Skematik Aliran Energi</h3>
+                            <svg id="sankeySvg" viewBox="0 0 500 320" class="w-full h-auto max-w-full">
+                                <defs>
+                                    <linearGradient id="gradHot" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#EF4444" /><stop offset="100%" stop-color="#B91C1C" />
+                                    </linearGradient>
+                                    <linearGradient id="gradCold" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#0284C7" /><stop offset="100%" stop-color="#0369A1" />
+                                    </linearGradient>
+                                    <linearGradient id="gradWork" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#10B981" /><stop offset="100%" stop-color="#047857" />
+                                    </linearGradient>
+                                </defs>
+                                <rect x="150" y="10" width="200" height="45" rx="10" fill="url(#gradHot)" stroke="#FCA5A5" stroke-width="2"/>
+                                <text x="250" y="30" fill="white" font-size="12" font-weight="bold" text-anchor="middle">Reservoir Panas (Th)</text>
+                                <text id="svgThText" x="250" y="45" fill="#FECACA" font-size="11" font-weight="bold" text-anchor="middle">500 K</text>
+                                <path d="M 230 55 L 230 120 L 270 120 L 270 55 Z" fill="#EF4444" opacity="0.8"/>
+                                <text id="svgQhText" x="250" y="90" fill="white" font-size="11" font-weight="bold" text-anchor="middle">Qh = 2881.3 J</text>
+                                <circle cx="250" cy="165" r="45" fill="#312E81" stroke="#6366F1" stroke-width="4"/>
+                                <text x="250" y="160" fill="white" font-size="12" font-weight="extrabold" text-anchor="middle">MESIN</text>
+                                <text x="250" y="175" fill="#A5B4FC" font-size="11" font-weight="bold" text-anchor="middle">CARNOT</text>
+                                <path d="M 295 150 L 390 150 L 390 140 L 420 165 L 390 190 L 390 180 L 295 180 Z" fill="url(#gradWork)"/>
+                                <text id="svgWText" x="350" y="142" fill="#6EE7B7" font-size="11" font-weight="bold" text-anchor="middle">W = 1152.5 J</text>
+                                <path d="M 230 210 L 230 265 L 270 265 L 270 210 Z" fill="#0284C7" opacity="0.8"/>
+                                <text id="svgQcText" x="250" y="242" fill="white" font-size="11" font-weight="bold" text-anchor="middle">Qc = 1728.8 J</text>
+                                <rect x="150" y="265" width="200" height="45" rx="10" fill="url(#gradCold)" stroke="#7DD3FC" stroke-width="2"/>
+                                <text x="250" y="285" fill="white" font-size="12" font-weight="bold" text-anchor="middle">Reservoir Dingin (Tc)</text>
+                                <text id="svgTcText" x="250" y="300" fill="#BAE6FD" font-size="11" font-weight="bold" text-anchor="middle">300 K</text>
+                            </svg>
+                        </div>
+
+                        <div class="md:col-span-5 space-y-3 sm:space-y-4">
+                            <div class="bg-blue-50 border-l-4 border-blue-600 p-3 sm:p-4 rounded-r-2xl space-y-1.5">
+                                <h4 class="text-xs font-bold text-blue-900 uppercase tracking-wider">⚖️ Hukum I Termodinamika</h4>
+                                <p class="text-[11px] sm:text-xs text-blue-800">Usaha mekanik sama dengan selisih kalor diserap dan dibuang:</p>
+                                <div class="bg-white p-2 rounded-xl border border-blue-200 text-center font-mono text-xs font-bold text-slate-800 overflow-x-auto" id="proofEq1">$W = Q_h - Q_c$</div>
+                            </div>
+                            <div class="bg-emerald-50 border-l-4 border-emerald-600 p-3 sm:p-4 rounded-r-2xl space-y-1.5">
+                                <h4 class="text-xs font-bold text-emerald-900 uppercase tracking-wider">🎯 Bukti Mesin Carnot Reversibel</h4>
+                                <p class="text-[11px] sm:text-xs text-emerald-800">Rasio kalor sebanding dengan rasio suhu mutlak (Kelvin):</p>
+                                <div class="bg-white p-2 rounded-xl border border-emerald-200 text-center font-mono text-xs font-bold text-slate-800 overflow-x-auto" id="proofEq2">$\frac{Q_c}{Q_h} = \frac{T_c}{T_h}$</div>
+                            </div>
+                            <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl text-[11px] sm:text-xs text-amber-800 leading-relaxed">
+                                <strong class="text-amber-900"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Catatan Fisika:</strong> 
+                                Tidak ada mesin riil di dunia yang efisiensinya 100%. Kalor terbuang $Q_c > 0$ selalu ada sesuai Hukum II Termodinamika.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: TEORI FISIKA -->
+                <div id="tab3" class="tab-content hidden space-y-4 sm:space-y-6">
+                    <div class="border-b border-slate-100 pb-2.5">
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">📖 Konsep Dasar &amp; Hukum Fisika Mesin Carnot</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Ringkasan teori lengkap Hukum Ke-0, Hukum I, dan Hukum II Termodinamika untuk SMA.</p>
+                    </div>
+
+                    <div class="space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        <div class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-2">
+                            <h3 class="text-xs sm:text-sm font-bold text-blue-900 flex items-center gap-2">
+                                <span class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-mono">0</span>
+                                Hukum Ke-0 Termodinamika (Kesetimbangan Termal)
+                            </h3>
+                            <blockquote class="italic border-l-2 border-blue-500 pl-3 text-slate-600 text-[11px] sm:text-xs">
+                                "Jika dua sistem A dan B masing-masing berada dalam kesetimbangan termal dengan sistem ketiga C, maka sistem A dan B juga berada dalam kesetimbangan termal satu sama lain."
+                            </blockquote>
+                            <p class="text-[11px] sm:text-xs">
+                                <strong>Penerapan pada Mesin Carnot:</strong> Hukum ke-0 merupakan landasan mendasar bagi definisi besaran <strong>suhu mutlak ($T$)</strong>. Kesetimbangan termal terjadi saat gas berkontak dengan Reservoir Panas ($T_h$) atau Reservoir Dingin ($T_c$) tanpa perubahan suhu sistem selama proses isothermal.
+                            </p>
+                        </div>
+
+                        <div class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-2">
+                            <h3 class="text-xs sm:text-sm font-bold text-emerald-900 flex items-center gap-2">
+                                <span class="bg-emerald-600 text-white text-xs px-2 py-0.5 rounded-full font-mono">1</span>
+                                Hukum I Termodinamika (Kekekalan Energi)
+                            </h3>
+                            <p class="text-[11px] sm:text-xs">
+                                Energi tidak dapat diciptakan atau dimusnahkan: $\Delta U = Q - W$. Karena dalam 1 siklus Carnot $\Delta U_{total} = 0$, maka total usaha yang dihasilkan gas adalah:
+                            </p>
+                            <div class="text-center font-mono font-bold text-blue-900 bg-white p-2 rounded-lg border border-slate-200 text-xs">$$W = Q_h - Q_c$$</div>
+                        </div>
+
+                        <div class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                            <h3 class="text-xs sm:text-sm font-bold text-indigo-900 flex items-center gap-2">
+                                <i class="fa-solid fa-arrows-spin text-indigo-600"></i> 4 Proses Utama Siklus Carnot
+                            </h3>
+                            <ol class="list-decimal list-inside space-y-1.5 pl-1 text-[11px] sm:text-xs">
+                                <li><strong>Proses 1 $\rightarrow$ 2 (Ekspansi Isothermal):</strong> Gas menyerap kalor $Q_h$ dari reservoir $T_h$ pada suhu konstan. $W_{12} = n R T_h \ln(V_2/V_1)$.</li>
+                                <li><strong>Proses 2 $\rightarrow$ 3 (Ekspansi Adiabatik):</strong> Gas memuai tanpa pertukaran kalor ($Q = 0$). Suhu gas turun dari $T_h$ ke $T_c$.</li>
+                                <li><strong>Proses 3 $\rightarrow$ 4 (Kompresi Isothermal):</strong> Gas dimampatkan pada suhu konstan $T_c$, melepas kalor $Q_c$ ke reservoir dingin.</li>
+                                <li><strong>Proses 4 $\rightarrow$ 1 (Kompresi Adiabatik):</strong> Gas dimampatkan secara adiabatik ($Q = 0$). Suhu gas naik dari $T_c$ ke $T_h$.</li>
+                            </ol>
+                        </div>
+
+                        <div class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-2">
+                            <h3 class="text-xs sm:text-sm font-bold text-amber-900 flex items-center gap-2">
+                                <span class="bg-amber-600 text-white text-xs px-2 py-0.5 rounded-full font-mono">2</span>
+                                Hukum II Termodinamika &amp; Formula Efisiensi ($\eta$)
+                            </h3>
+                            <p class="text-[11px] sm:text-xs">Efisiensi termal ($\eta$) adalah rasio usaha berguna $W$ terhadap total kalor diserap $Q_h$:</p>
+                            <div class="text-center font-mono font-bold text-emerald-900 bg-white p-2.5 rounded-lg border border-slate-200 text-xs overflow-x-auto">
+                                $$\eta = \frac{W}{Q_h} = 1 - \frac{Q_c}{Q_h} = \left(1 - \frac{T_c}{T_h}\right) \times 100\%$$
+                            </div>
+                            <p class="text-[10px] sm:text-xs text-slate-500 italic">Catatan: Suhu $T_h$ dan $T_c$ WAJIB menggunakan satuan Kelvin (K).</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 6: GAME THERMO-DUEL -->
+                <div id="tab6" class="tab-content hidden">
+                    <div id="thermo-duel-wrapper">
+                        <div class="td-header">
+                            <div>
+                                <h1>⚡ THERMO-DUEL: Hukum 0, I, &amp; II Termodinamika</h1>
+                                <p style="font-size: 0.92rem; color: var(--text-secondary); margin-top: 4px;">
+                                    Misi: Capai Suhu Target <strong>500 K</strong> atau kumpulkan <strong>1.000 J</strong> Poin Usaha (<span class="var">W</span>) lebih dulu! (Batas ledakan: 900 K | Beku: 100 K)
+                                </p>
+                            </div>
+                            <button class="btn-reset" onclick="initGame()">Reset Simulasi</button>
+                        </div>
+
+                        <div class="arena">
+                            <div class="system-box player">
+                                <div class="system-header">
+                                    <h2>Tabung Gas Kamu</h2>
+                                    <span class="badge badge-player">SISTEM A (PEMAIN)</span>
+                                </div>
+                                <div class="stat-grid">
+                                    <div class="stat-card">
+                                        <div class="stat-label">Suhu Mutlak (<span class="var">T</span>)</div>
+                                        <div class="stat-val" id="p-temp" style="color: var(--accent-cold);">300 K</div>
+                                    </div>
+                                    <div class="stat-card">
+                                        <div class="stat-label">Energi Dalam (<span class="var">U</span>)</div>
+                                        <div class="stat-val" id="p-u">600 J</div>
+                                    </div>
+                                    <div class="stat-card">
+                                        <div class="stat-label">Total Usaha (<span class="var">W</span>)</div>
+                                        <div class="stat-val" id="p-w" style="color: var(--accent-work);">0 J</div>
+                                    </div>
+                                    <div class="stat-card">
+                                        <div class="stat-label">Status Dinding</div>
+                                        <div class="stat-val" id="p-shield" style="font-size: 1.05rem;">Diatermal (Terbuka)</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px;">
+                                        <span>100 K (Beku)</span>
+                                        <span style="color: var(--accent-win); font-weight: bold;">Target: 500 K</span>
+                                        <span>900 K (Ledak)</span>
+                                    </div>
+                                    <div class="temp-bar-container">
+                                        <div class="temp-bar-fill" id="p-bar" style="width: 25%; background: var(--accent-cold);"></div>
+                                        <div class="target-marker" style="left: 50%;" title="Target 500 K"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="physics-monitor">
+                                <div class="formula-box">
+                                    <div class="formula-title">📐 SUBSTITUSI HUKUM I TERMODINAMIKA (Δ<span class="var">U</span> = <span class="var">Q</span> − <span class="var">W</span>)</div>
+                                    <div class="formula-step" id="formula-display">Pilih kartu di bawah untuk memulai proses termodinamika...</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.85rem; font-weight: bold; color: var(--text-secondary); margin-bottom: 6px;">
+                                        📜 RIWAYAT PROSES TERMAL (GILIRAN <span id="turn-counter">1</span>)
+                                    </div>
+                                    <div class="log-box" id="battle-log"></div>
+                                </div>
+                            </div>
+
+                            <div class="system-box ai">
+                                <div class="system-header">
+                                    <h2>Tabung Gas Lawan</h2>
+                                    <span class="badge badge-ai">SISTEM B (KOMPUTER)</span>
+                                </div>
+                                <div class="stat-grid">
+                                    <div class="stat-card">
+                                        <div class="stat-label">Suhu Mutlak (<span class="var">T</span>)</div>
+                                        <div class="stat-val" id="ai-temp" style="color: var(--accent-hot);">300 K</div>
+                                    </div>
+                                    <div class="stat-card">
+                                        <div class="stat-label">Energi Dalam (<span class="var">U</span>)</div>
+                                        <div class="stat-val" id="ai-u">600 J</div>
+                                    </div>
+                                    <div class="stat-card">
+                                        <div class="stat-label">Total Usaha (<span class="var">W</span>)</div>
+                                        <div class="stat-val" id="ai-w" style="color: var(--accent-work);">0 J</div>
+                                    </div>
+                                    <div class="stat-card">
+                                        <div class="stat-label">Status Dinding</div>
+                                        <div class="stat-val" id="ai-shield" style="font-size: 1.05rem;">Diatermal (Terbuka)</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px;">
+                                        <span>100 K (Beku)</span>
+                                        <span style="color: var(--accent-win); font-weight: bold;">Target: 500 K</span>
+                                        <span>900 K (Ledak)</span>
+                                    </div>
+                                    <div class="temp-bar-container">
+                                        <div class="temp-bar-fill" id="ai-bar" style="width: 25%; background: var(--accent-hot);"></div>
+                                        <div class="target-marker" style="left: 50%;" title="Target 500 K"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="hand-section">
+                            <div class="hand-header">
+                                <h3>🃏 KARTU PROSES &amp; HUKUM TERMODINAMIKA (Pilih 1 Kartu per Giliran)</h3>
+                                <span id="turn-indicator" class="badge badge-player">GILIRAN KAMU</span>
+                            </div>
+                            <div class="cards-container" id="hand-container"></div>
+                        </div>
+
+                        <div class="td-modal" id="end-modal">
+                            <div class="td-modal-content">
+                                <h2 id="modal-title" style="font-size: 1.8rem; color: var(--accent-work);"></h2>
+                                <p id="modal-reason" style="font-size: 1.05rem; line-height: 1.5; color: var(--text-primary);"></p>
+                                <button class="btn-reset" style="padding: 12px; font-size: 1.1rem;" onclick="initGame()">Main Lagi</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: KUIS 10 SOAL RANDOM -->
+                <div id="tab4" class="tab-content hidden space-y-5">
+                    <div class="border-b border-slate-100 pb-3 flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🧩 Kuis Uji Pemahaman Konsep (10 Soal Acak)</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Soal dan opsi jawaban diacak otomatis agar siswa selalu mendapat variasi latihan.</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="quizScoreBadge" class="hidden px-3 py-1 bg-purple-100 text-purple-800 text-xs font-bold rounded-full border border-purple-300">
+                                Skor: <span id="scoreVal">0</span> / 100
+                            </span>
+                            <button type="button" onclick="generateRandomQuiz()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold rounded-xl transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-shuffle text-purple-600"></i> Acak Soal Baru
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="quizForm" class="space-y-4">
+                        <div id="dynamicQuizContainer" class="space-y-4"></div>
+                        <div class="pt-2">
+                            <button type="button" onclick="evaluateQuiz()" class="w-full sm:w-auto px-6 py-2.5 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-paper-plane"></i> Periksa &amp; Lihat Pembahasan
+                            </button>
+                        </div>
+                    </form>
+                    <div id="quizResultBox" class="hidden p-4 rounded-2xl border text-xs leading-relaxed"></div>
+                </div>
+
+                <!-- TAB 5: LKPD & CETAK -->
+                <div id="tab5" class="tab-content hidden space-y-5">
+                    <div class="bg-gradient-to-r from-blue-900 to-indigo-800 text-white p-4 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="inline-block px-2.5 py-0.5 bg-amber-400 text-slate-900 font-extrabold text-[10px] rounded-full uppercase tracking-wider mb-1">
+                                Kurikulum Merdeka &bull; Fisika Fase F
+                            </span>
+                            <h2 class="text-base sm:text-lg font-extrabold tracking-tight">📝 Lembar Kerja Peserta Didik (LKPD)</h2>
+                            <p class="text-xs text-blue-100 mt-0.5">Eksplorasi Siklus Carnot, Efisiensi Termal &amp; Hukum Termodinamika</p>
+                        </div>
+                        <div class="text-[11px] bg-white/10 px-3 py-2 rounded-xl border border-white/20">
+                            <p class="font-bold text-amber-300">📌 Petunjuk:</p>
+                            <p class="text-blue-50">Atur parameter di <b>Simulasi P-V</b>, lalu isi analisis &amp; refleksi di bawah.</p>
+                        </div>
+                    </div>
+
+                    <!-- Identitas -->
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                        <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-id-card text-blue-600"></i> Identitas Peserta Didik
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Lengkap:</label>
+                                <input type="text" id="lkpdNama" placeholder="Contoh: Andi Pratama" oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Kelas / Absen:</label>
+                                <input type="text" id="lkpdKelas" placeholder="Contoh: XI-F2 / 07" oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Kelompok:</label>
+                                <input type="text" id="lkpdKelompok" placeholder="Contoh: Kelompok Carnot 1" oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pertanyaan Analisis -->
+                    <div class="bg-amber-50/60 p-4 rounded-2xl border border-amber-200 space-y-3.5">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                                <i class="fa-solid fa-magnifying-glass-chart text-amber-600"></i> Bagian A: Pertanyaan Analisis Data Simulasi
+                            </h3>
+                            <span class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">Berpikir Kritis</span>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">1. Bagaimana pengaruh kenaikan suhu reservoir panas ($T_h$) dan penurunan suhu reservoir dingin ($T_c$) terhadap efisiensi ($\eta$) serta luas daerah siklus pada diagram $P-V$?</label>
+                            <textarea id="lkpdAnalisis1" rows="2" placeholder="Tuliskan hasil analisis hubungan suhu reservoir dengan efisiensi dan usaha..." oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-amber-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">2. Ubah jenis gas kerja antara Monatomik ($\gamma = 1{,}67$) dan Diatomik ($\gamma = 1{,}40$) pada suhu $T_h$ dan $T_c$ yang sama. Apakah jenis gas mengubah nilai efisiensi Carnot ($\eta$)? Besaran apa yang berubah?</label>
+                            <textarea id="lkpdAnalisis2" rows="2" placeholder="Bandingkan nilai efisiensi, kalor (Qh, Qc), dan usaha (W) antara gas monatomik dan diatomik..." oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-amber-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">3. Mengapa menurut Hukum II Termodinamika, kalor buang ($Q_c$) pada mesin kalor tidak mungkin bernilai nol ($0\text{ J}$)? Kaitkan dengan syarat efisiensi $100\%$!</label>
+                            <textarea id="lkpdAnalisis3" rows="2" placeholder="Jelaskan alasan fisis mengapa efisiensi 100% mustahil dicapai di alam..." oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-amber-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Pertanyaan Refleksi -->
+                    <div class="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200 space-y-3.5">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+                                <i class="fa-solid fa-seedling text-emerald-600"></i> Bagian B: Pertanyaan Refleksi &amp; Penerapan Nyata
+                            </h3>
+                            <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Refleksi Diri</span>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">1. Setelah mencoba simulasi Mesin Carnot dan permainan strategi Thermo-Duel, konsep termodinamika bagian mana yang paling menarik atau baru kamu pahami hari ini?</label>
+                            <textarea id="lkpdRefleksi1" rows="2" placeholder="Tuliskan pemahaman bermakna yang kamu peroleh..." oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-emerald-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-800 mb-1">2. Dalam kehidupan sehari-hari (misalnya kendaraan bermotor, PLTU, atau lemari es), mengapa prinsip efisiensi termodinamika penting untuk menjaga kelestarian lingkungan dan penghematan energi?</label>
+                            <textarea id="lkpdRefleksi2" rows="2" placeholder="Tuliskan refleksi penerapan prinsip efisiensi energi di kehidupan nyata..." oninput="updatePrintLkpd()" class="w-full text-xs bg-white border border-emerald-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Cetak -->
+                    <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-start gap-2.5">
+                        <button onclick="cetakLKPDViaWindow()" class="px-4 py-2.5 bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white text-xs font-bold rounded-xl shadow transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-print"></i> 🖨️ Cetak / Simpan PDF LKPD (Popup)
+                        </button>
+                        <button onclick="unduhPDFDirect()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-file-pdf"></i> 📥 Unduh PDF LKPD Langsung (HP)
+                        </button>
+                    </div>
+
+                    <!-- Pratinjau LKPD -->
+                    <div class="border border-slate-300 p-3 sm:p-4 rounded-2xl bg-slate-100 shadow-inner space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider">👁️ Pratinjau Desain LKPD Siap Cetak (A4):</span>
+                            <span class="text-[10px] text-blue-700 font-semibold">Tersinkronisasi otomatis dengan simulasi</span>
+                        </div>
+                        <div id="printSheetPreview" class="bg-white p-5 sm:p-7 border border-slate-200 rounded-xl text-slate-800 space-y-4 font-sans text-xs shadow-sm"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- CONTROL PANEL TEMPLATE -->
+    <template id="controlPanelTemplate">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-sliders text-blue-700"></i> Control Panel Parameter
+            </h2>
+            <button onclick="resetToDefaults()" class="text-xs text-slate-500 hover:text-blue-700 transition flex items-center gap-1">
+                <i class="fa-solid fa-rotate-left"></i> Reset
+            </button>
+        </div>
+
+        <div class="errorBanner hidden bg-rose-50 border-l-4 border-rose-500 p-3 rounded-r-lg text-xs text-rose-700">
+            <p class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i> Kesalahan Fisika!</p>
+            <p class="mt-0.5">Suhu Reservoir Panas ($T_h$) WAJIB lebih tinggi daripada Suhu Reservoir Dingin ($T_c$).</p>
+        </div>
+
+        <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">📌 Preset Skenario:</label>
+            <select class="presetSelect w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-medium text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none transition">
+                <option value="custom">Kustom (Bebas Atur)</option>
+                <option value="steam" selected>Mesin Uap Ideal (Th=500K, Tc=300K, r=2.0)</option>
+                <option value="powerplant">Pembangkit Listrik (Th=800K, Tc=300K, r=2.5)</option>
+                <option value="lab">Eksperimen Lab SMA (Th=400K, Tc=300K, r=1.5)</option>
+            </select>
+        </div>
+
+        <div class="space-y-3.5 pt-2 border-t border-slate-100">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">🔥 Reservoir Suhu</h3>
+            <div>
+                <div class="flex justify-between items-center text-xs font-semibold mb-1">
+                    <span class="text-rose-600">Suhu Hot Reservoir ($T_h$)</span>
+                    <span class="valTh bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-mono font-bold">500 K</span>
+                </div>
+                <input type="range" class="sliderTh w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-rose-600" min="300" max="1200" step="10" value="500">
+                <div class="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5"><span>300 K</span><span>1200 K</span></div>
+            </div>
+            <div>
+                <div class="flex justify-between items-center text-xs font-semibold mb-1">
+                    <span class="text-sky-600">Suhu Cold Reservoir ($T_c$)</span>
+                    <span class="valTc bg-sky-100 text-sky-800 px-2 py-0.5 rounded font-mono font-bold">300 K</span>
+                </div>
+                <input type="range" class="sliderTc w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-sky-600" min="100" max="490" step="10" value="300">
+                <div class="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5"><span>100 K</span><span class="maxTcLabel">490 K</span></div>
+            </div>
+            <div>
+                <div class="flex justify-between items-center text-xs font-semibold mb-1">
+                    <span class="text-indigo-600">Rasio Ekspansi ($r = V_2/V_1$)</span>
+                    <span class="valR bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded font-mono font-bold">2.0</span>
+                </div>
+                <input type="range" class="sliderR w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" min="1.2" max="4.0" step="0.1" value="2.0">
+                <div class="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5"><span>1.2x</span><span>4.0x</span></div>
+            </div>
+        </div>
+
+        <div class="space-y-3.5 pt-2 border-t border-slate-100">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">🧪 Properti Gas Kerja</h3>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Gas Ideal:</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center justify-center gap-1 p-2 border border-slate-200 rounded-xl text-xs font-medium cursor-pointer transition hover:bg-slate-50 text-center">
+                        <input type="radio" class="gasMono hidden" name="gasTypeRadio" value="mono" checked>
+                        <span>Monatomik ($\gamma=1.67$)</span>
+                    </label>
+                    <label class="flex items-center justify-center gap-1 p-2 border border-slate-200 rounded-xl text-xs font-medium cursor-pointer transition hover:bg-slate-50 text-center">
+                        <input type="radio" class="gasDia hidden" name="gasTypeRadio" value="dia">
+                        <span>Diatomik ($\gamma=1.40$)</span>
+                    </label>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Jumlah Mol ($n$):</label>
+                    <input type="number" class="inputN w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" min="0.5" max="10.0" step="0.5" value="1.0">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Volume $V_1$ ($\text{m}^3$):</label>
+                    <input type="number" class="inputV1 w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" min="0.001" max="0.100" step="0.005" value="0.010">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <div id="printableWorksheet" class="print-only print-container p-4 bg-white font-sans text-xs leading-relaxed text-slate-900"></div>
+
+    <footer class="bg-white border-t border-slate-200 py-3 mt-auto no-print">
+        <div class="max-w-7xl mx-auto px-4 text-center text-[11px] text-slate-500">
+            Simulator Mesin Carnot Interaktif &amp; Thermo-Duel &bull; HTML5, Oleh: Bimo Sasongko Yoga N.
+        </div>
+    </footer>
+
+    <script>
+        const R_GAS = 8.314;
+        let state = { Th: 500, Tc: 300, r: 2.0, gasType: 'mono', n: 1.0, V1: 0.010, activeTab: 'tab1', isDrawerOpen: false };
+
+        function typesetMath(elements = null) {
+            if (window.MathJax && MathJax.typesetPromise) {
+                if (MathJax.typesetClear && elements) {
+                    MathJax.typesetClear(elements);
+                }
+                return elements ? MathJax.typesetPromise(elements) : MathJax.typesetPromise();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderControlPanels();
+            setupEventListeners();
+            updateSimulation();
+            generateRandomQuiz();
+            updatePrintLkpd();
+            initGame();
+            initAutoBgm();
+            setTimeout(() => typesetMath(), 350);
+            window.addEventListener('resize', () => { if (state.activeTab === 'tab1') Plotly.Plots.resize('pvPlot'); });
+        });
+
+        // =====================================================================
+        // PENGATURAN BACKSOUND OTOMATIS (Late_Night_Problem_Sets.mp3)
+        // =====================================================================
+        let userMutedBgm = false;
+
+        function setBgmButtonUI(isPlaying) {
+            const btn = document.getElementById('bgmToggleBtn');
+            const icon = document.getElementById('bgmIcon');
+            const text = document.getElementById('bgmText');
+            if (isPlaying) {
+                icon.className = 'fa-solid fa-volume-high animate-pulse';
+                text.innerText = 'Musik On';
+                btn.classList.remove('bg-amber-500', 'hover:bg-amber-400');
+                btn.classList.add('bg-emerald-400', 'hover:bg-emerald-300');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark';
+                text.innerText = 'Musik Off';
+                btn.classList.remove('bg-emerald-400', 'hover:bg-emerald-300');
+                btn.classList.add('bg-amber-500', 'hover:bg-amber-400');
+            }
+        }
+
+        function initAutoBgm() {
+            const audio = document.getElementById('bgMusic');
+            audio.volume = 0.15; // Volume nyaman 15%
+
+            // Mencoba putar otomatis saat halaman selesai dimuat
+            audio.play().then(() => {
+                setBgmButtonUI(true);
+            }).catch(() => {
+                // Jika browser memblokir autoplay awal, otomatis menyala pada interaksi pertama di layar
+                setBgmButtonUI(false);
+                const unlockAudio = () => {
+                    if (!userMutedBgm && audio.paused) {
+                        audio.play().then(() => setBgmButtonUI(true)).catch(() => {});
+                    }
+                    document.removeEventListener('click', unlockAudio);
+                    document.removeEventListener('touchstart', unlockAudio);
+                };
+                document.addEventListener('click', unlockAudio);
+                document.addEventListener('touchstart', unlockAudio);
+            });
+        }
+
+        function toggleBgm() {
+            const audio = document.getElementById('bgMusic');
+            audio.volume = 0.15;
+            if (audio.paused) {
+                userMutedBgm = false;
+                audio.play().then(() => setBgmButtonUI(true)).catch(() => {
+                    alert('Pastikan file "Late_Night_Problem_Sets.mp3" berada di folder yang sama dengan file HTML ini.');
+                });
+            } else {
+                userMutedBgm = true;
+                audio.pause();
+                setBgmButtonUI(false);
+            }
+        }
+
+        function toggleMobileDrawer() {
+            state.isDrawerOpen = !state.isDrawerOpen;
+            const drawer = document.getElementById('mobileDrawer');
+            const backdrop = document.getElementById('mobileDrawerBackdrop');
+            if (state.isDrawerOpen) { backdrop.classList.remove('hidden'); drawer.classList.remove('translate-x-full'); }
+            else { backdrop.classList.add('hidden'); drawer.classList.add('translate-x-full'); }
+        }
+
+        function renderControlPanels() {
+            const template = document.getElementById('controlPanelTemplate').content;
+            const desktopContainer = document.getElementById('desktopControlPanelContainer');
+            const mobileContainer = document.getElementById('mobileDrawerContent');
+            desktopContainer.appendChild(template.cloneNode(true));
+            mobileContainer.appendChild(template.cloneNode(true));
+            typesetMath([desktopContainer, mobileContainer]);
+        }
+
+        function setupEventListeners() {
+            document.querySelectorAll('.sliderTh').forEach(el => el.addEventListener('input', e => {
+                state.Th = parseFloat(e.target.value);
+                if (state.Tc > state.Th - 10) state.Tc = state.Th - 10;
+                syncControls(); updateSimulation();
+            }));
+            document.querySelectorAll('.sliderTc').forEach(el => el.addEventListener('input', e => {
+                state.Tc = parseFloat(e.target.value); syncControls(); updateSimulation();
+            }));
+            document.querySelectorAll('.sliderR').forEach(el => el.addEventListener('input', e => {
+                state.r = parseFloat(e.target.value); syncControls(); updateSimulation();
+            }));
+            document.querySelectorAll('.presetSelect').forEach(el => el.addEventListener('change', e => {
+                const v = e.target.value;
+                if (v === 'steam') setParameters(500, 300, 2.0);
+                else if (v === 'powerplant') setParameters(800, 300, 2.5);
+                else if (v === 'lab') setParameters(400, 300, 1.5);
+            }));
+            document.querySelectorAll('input[name="gasTypeRadio"]').forEach(el => el.addEventListener('change', e => {
+                state.gasType = e.target.value; syncControls(); updateSimulation();
+            }));
+            document.querySelectorAll('.inputN').forEach(el => el.addEventListener('input', e => {
+                state.n = Math.max(0.1, parseFloat(e.target.value) || 1.0); syncControls(); updateSimulation();
+            }));
+            document.querySelectorAll('.inputV1').forEach(el => el.addEventListener('input', e => {
+                state.V1 = Math.max(0.001, parseFloat(e.target.value) || 0.01); syncControls(); updateSimulation();
+            }));
+        }
+
+        function setParameters(Th, Tc, r) { state.Th = Th; state.Tc = Tc; state.r = r; syncControls(); updateSimulation(); }
+        function resetToDefaults() { setParameters(500, 300, 2.0); }
+
+        function syncControls() {
+            const maxAllowedTc = state.Th - 10;
+            document.querySelectorAll('.sliderTh').forEach(el => el.value = state.Th);
+            document.querySelectorAll('.valTh').forEach(el => el.innerText = `${state.Th} K`);
+            document.querySelectorAll('.sliderTc').forEach(el => { el.max = maxAllowedTc; el.value = state.Tc; });
+            document.querySelectorAll('.valTc').forEach(el => el.innerText = `${state.Tc} K`);
+            document.querySelectorAll('.maxTcLabel').forEach(el => el.innerText = `${maxAllowedTc} K`);
+            document.querySelectorAll('.sliderR').forEach(el => el.value = state.r);
+            document.querySelectorAll('.valR').forEach(el => el.innerText = `${state.r.toFixed(1)}`);
+            document.querySelectorAll('.inputN').forEach(el => el.value = state.n);
+            document.querySelectorAll('.inputV1').forEach(el => el.value = state.V1);
+            document.querySelectorAll('input[name="gasTypeRadio"]').forEach(el => el.checked = (el.value === state.gasType));
+        }
+
+        function calculateCarnot() {
+            const { Th, Tc, r, gasType, n, V1 } = state;
+            const gamma = (gasType === 'mono') ? (5.0 / 3.0) : (7.0 / 5.0);
+            const T1 = Th, P1 = (n * R_GAS * T1) / V1;
+            const V2 = V1 * r, T2 = Th, P2 = (n * R_GAS * T2) / V2;
+            const V3 = V2 * Math.pow(Th / Tc, 1.0 / (gamma - 1.0)), T3 = Tc, P3 = (n * R_GAS * T3) / V3;
+            const V4 = V1 * Math.pow(Th / Tc, 1.0 / (gamma - 1.0)), T4 = Tc, P4 = (n * R_GAS * T4) / V4;
+            const Qh = n * R_GAS * Th * Math.log(V2 / V1);
+            const Qc = n * R_GAS * Tc * Math.log(V3 / V4);
+            const W = Qh - Qc;
+            const eta = (1.0 - (Tc / Th)) * 100.0;
+            return { P: [P1, P2, P3, P4], V: [V1, V2, V3, V4], T: [T1, T2, T3, T4], Qh, Qc, W, eta, gamma };
+        }
+
+        function updateSimulation() {
+            const errorBanners = document.querySelectorAll('.errorBanner');
+            if (state.Tc >= state.Th) { errorBanners.forEach(el => el.classList.remove('hidden')); return; }
+            errorBanners.forEach(el => el.classList.add('hidden'));
+
+            const data = calculateCarnot();
+            document.getElementById('metricEta').innerText = `${data.eta.toFixed(2)}%`;
+            document.getElementById('metricW').innerText = `${data.W.toFixed(1)} J`;
+            document.getElementById('metricQh').innerText = `${data.Qh.toFixed(1)} J`;
+            document.getElementById('metricQc').innerText = `${data.Qc.toFixed(1)} J`;
+
+            renderPVPlot(data);
+            renderStateTable(data);
+            renderEnergyFlow(data);
+            updatePrintLkpd();
+        }
+
+        function renderPVPlot(data) {
+            const numPts = 60, [P1, P2, P3, P4] = data.P, [V1, V2, V3, V4] = data.V, gamma = data.gamma;
+            const v12 = linspace(V1, V2, numPts), p12 = v12.map(v => (P1 * V1) / v);
+            const v23 = linspace(V2, V3, numPts), p23 = v23.map(v => P2 * Math.pow(V2 / v, gamma));
+            const v34 = linspace(V3, V4, numPts), p34 = v34.map(v => (P3 * V3) / v);
+            const v41 = linspace(V4, V1, numPts), p41 = v41.map(v => P4 * Math.pow(V4 / v, gamma));
+
+            const traceFill = { x: [...v12, ...v23, ...[...v34].reverse(), ...[...v41].reverse()], y: [...p12, ...p23, ...[...p34].reverse(), ...[...p41].reverse()], fill: 'toself', fillcolor: 'rgba(16, 185, 129, 0.18)', line: { color: 'transparent' }, name: 'Usaha (W)', hoverinfo: 'skip' };
+            const trace12 = { x: v12, y: p12, mode: 'lines', name: '1→2: Isothermal (Qh)', line: { color: '#EF4444', width: 2.5 } };
+            const trace23 = { x: v23, y: p23, mode: 'lines', name: '2→3: Adiabatik', line: { color: '#F59E0B', width: 2.5 } };
+            const trace34 = { x: v34, y: p34, mode: 'lines', name: '3→4: Isothermal (Qc)', line: { color: '#0284C7', width: 2.5 } };
+            const trace41 = { x: v41, y: p41, mode: 'lines', name: '4→1: Adiabatik', line: { color: '#10B981', width: 2.5 } };
+            const traceMarkers = { x: data.V, y: data.P, mode: 'markers+text', text: ['1', '2', '3', '4'], textposition: ['top right', 'top right', 'bottom right', 'bottom left'], marker: { size: 9, color: '#1E3A8A' }, name: 'Titik' };
+
+            const isMobile = window.innerWidth < 640;
+            Plotly.newPlot('pvPlot', [traceFill, trace12, trace23, trace34, trace41, traceMarkers], {
+                margin: { l: isMobile ? 40 : 50, r: 15, t: 20, b: isMobile ? 40 : 50 },
+                xaxis: { title: 'Volume V (m³)' }, yaxis: { title: 'Tekanan P (Pa)' },
+                legend: { orientation: 'h', y: -0.25, x: 0, font: { size: isMobile ? 9 : 10 } }, hovermode: 'closest', autosize: true
+            }, { responsive: true, displayModeBar: false });
+        }
+
+        function renderStateTable(data) {
+            document.getElementById('stateTableBody').innerHTML = [0,1,2,3].map(i => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-2.5 py-1.5 font-bold text-blue-900">Titik ${i+1}</td>
+                    <td class="px-2.5 py-1.5 font-semibold">${data.P[i].toFixed(1)}</td>
+                    <td class="px-2.5 py-1.5 font-semibold">${data.V[i].toFixed(4)}</td>
+                    <td class="px-2.5 py-1.5 font-semibold text-rose-700">${data.T[i].toFixed(0)} K</td>
+                </tr>`).join('');
+        }
+
+        function renderEnergyFlow(data) {
+            document.getElementById('svgThText').textContent = `${state.Th} K`;
+            document.getElementById('svgTcText').textContent = `${state.Tc} K`;
+            document.getElementById('svgQhText').textContent = `Qh = ${data.Qh.toFixed(1)} J`;
+            document.getElementById('svgQcText').textContent = `Qc = ${data.Qc.toFixed(1)} J`;
+            document.getElementById('svgWText').textContent = `W = ${data.W.toFixed(1)} J`;
+            const proof1 = document.getElementById('proofEq1'), proof2 = document.getElementById('proofEq2');
+            proof1.innerHTML = `$W = Q_h - Q_c \\implies ${data.W.toFixed(1)} = ${data.Qh.toFixed(1)} - ${data.Qc.toFixed(1)}$`;
+            proof2.innerHTML = `$\\frac{Q_c}{Q_h} = \\frac{T_c}{T_h} \\implies \\frac{${data.Qc.toFixed(1)}}{${data.Qh.toFixed(1)}} = \\frac{${state.Tc}}{${state.Th}} \\implies ${(data.Qc/data.Qh).toFixed(3)} = ${(state.Tc/state.Th).toFixed(3)}$`;
+            typesetMath([proof1, proof2]);
+        }
+
+        function switchTab(tabId) {
+            state.activeTab = tabId;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            
+            const activeSection = document.getElementById(tabId);
+            activeSection.classList.remove('hidden');
+            document.getElementById(`btn-${tabId}`).classList.add('active');
+
+            const sidebar = document.getElementById('desktopSidebar'), mainArea = document.getElementById('mainContentArea'), mobileBtn = document.getElementById('mobileParamBtn');
+            if (tabId === 'tab6') {
+                sidebar.classList.replace('lg:flex', 'lg:hidden');
+                mainArea.classList.replace('lg:col-span-8', 'lg:col-span-12');
+                mobileBtn.classList.add('hidden');
+            } else {
+                sidebar.classList.replace('lg:hidden', 'lg:flex');
+                mainArea.classList.replace('lg:col-span-12', 'lg:col-span-8');
+                mobileBtn.classList.remove('hidden');
+            }
+            if (tabId === 'tab1') setTimeout(() => Plotly.Plots.resize('pvPlot'), 50);
+            typesetMath([activeSection]);
+        }
+
+        // BANK SOAL RANDOM (15 SOAL -> 10 SOAL ACAK TIAP SESI)
+        const QUIZ_BANK = [
+            { q: "Mesin Carnot bekerja di antara reservoir suhu tinggi $500\\text{ K}$ dan suhu rendah $300\\text{ K}$. Efisiensi maksimum mesin tersebut adalah...", options: ["20%", "40%", "60%", "75%"], answer: 1, explanation: "$\\eta = (1 - 300/500) \\times 100\\% = 40\\%$." },
+            { q: "Mengapa efisiensi mesin kalor tidak pernah bisa mencapai $100\\%$ menurut Prinsip Carnot?", options: ["Karena gesekan komponen membuang seluruh energi.", "Karena suhu reservoir dingin ($T_c$) harus $0\\text{ K}$, yang mustahil dicapai secara fisik.", "Karena kalor tidak dapat diubah menjadi usaha.", "Karena volume gas tidak dapat dikembalikan semula."], answer: 1, explanation: "Syarat $\\eta = 1$ mengharuskan $T_c = 0\\text{ K}$ (nol mutlak)." },
+            { q: "Tahapan Siklus Carnot yang berlangsung tanpa pertukaran kalor ($Q = 0$) disebut...", options: ["Isothermal", "Isobarik", "Adiabatik", "Isokhorik"], answer: 2, explanation: "Pada proses adiabatik sistem terisolasi termal sehingga $Q = 0$." },
+            { q: "Mesin Carnot menyerap kalor $2.000\\text{ J}$ pada suhu $600\\text{ K}$ dan membuang kalor ke suhu $450\\text{ K}$. Besar usaha yang dihasilkan adalah...", options: ["500 J", "1.000 J", "1.500 J", "250 J"], answer: 0, explanation: "$\\eta = 1 - 450/600 = 25\\%$. Usaha $W = 0{,}25 \\times 2.000 = 500\\text{ J}$." },
+            { q: "Dalam satu siklus lengkap Mesin Carnot yang kembali ke titik awal, besar perubahan energi dalam gas ($\\Delta U_{\\text{siklus}}$) adalah...", options: ["Positif", "Negatif", "Nol ($\\Delta U = 0$)", "Sama dengan $Q_h + Q_c$"], answer: 2, explanation: "Energi dalam adalah fungsi keadaan; karena kembali ke keadaan awal ($\\Delta T = 0$), maka $\\Delta U = 0$." },
+            { q: "Jika suhu reservoir panas dinaikkan menjadi dua kali semula sedangkan suhu reservoir dingin tetap, efisiensi Mesin Carnot akan...", options: ["Berkurang setengahnya", "Tetap sama", "Meningkat", "Menjadi $100\\%$"], answer: 2, explanation: "Rasio $T_c/T_h$ mengecil sehingga $\\eta = 1 - T_c/T_h$ meningkat." },
+            { q: "Sebuah mesin Carnot bekerja antara suhu $27^\\circ\\text{C}$ dan $327^\\circ\\text{C}$. Efisiensi mesin tersebut adalah...", options: ["91,7%", "50,0%", "45,5%", "25,0%"], answer: 1, explanation: "$T_c = 300\\text{ K}$, $T_h = 600\\text{ K} \\implies \\eta = (1 - 300/600) \\times 100\\% = 50\\%$." },
+            { q: "Hukum Ke-0 Termodinamika menjadi dasar ilmiah bagi pembuatan alat ukur...", options: ["Barometer", "Termometer", "Manometer", "Kalorimeter"], answer: 1, explanation: "Hukum Ke-0 mendefinisikan kesetimbangan termal dan suhu sebagai prinsip kerja termometer." },
+            { q: "Pada proses ekspansi isothermal ($1 \\rightarrow 2$) dalam siklus Carnot, pernyataan yang tepat adalah...", options: ["Suhu gas meningkat tajam", "Suhu gas konstan ($\\Delta U = 0$) dan kalor diserap diubah menjadi usaha ($Q_h = W_{12}$)", "Usaha bernilai nol", "Tekanan gas konstan"], answer: 1, explanation: "Pada proses isothermal gas ideal, $\\Delta U = 0$ sehingga $Q_h = W_{12}$." },
+            { q: "Mesin Carnot memiliki efisiensi $60\\%$ saat $T_c = 300\\text{ K}$. Agar efisiensinya menjadi $75\\%$ pada $T_c$ tetap, suhu $T_h$ harus menjadi...", options: ["750 K", "900 K", "1.000 K", "1.200 K"], answer: 3, explanation: "$0{,}75 = 1 - 300/T_h \\implies 300/T_h = 0{,}25 \\implies T_h = 1.200\\text{ K}$." },
+            { q: "Pada proses ekspansi adiabatik ($2 \\rightarrow 3$), gas memuai dan melakukan usaha positif tanpa aliran kalor. Akibatnya suhu gas akan...", options: ["Naik dari $T_c$ ke $T_h$", "Turun dari $T_h$ ke $T_c$", "Tetap konstan", "Menjadi $0\\text{ K}$"], answer: 1, explanation: "$\\Delta U = -W < 0$, sehingga energi dalam berkurang dan suhu turun dari $T_h$ ke $T_c$." },
+            { q: "Cara paling efektif meningkatkan efisiensi Mesin Carnot dengan selisih perubahan suhu $\\Delta T$ yang sama adalah...", options: ["Menaikkan $T_h$ sebesar $\\Delta T$", "Menurunkan $T_c$ sebesar $\\Delta T$", "Mengganti gas monatomik ke diatomik", "Menambah jumlah mol gas"], answer: 1, explanation: "Karena $T_c < T_h$, menurunkan $T_c$ sebesar $\\Delta T$ memperkecil rasio $T_c/T_h$ lebih signifikan." },
+            { q: "Sebuah mesin Carnot melepaskan kalor $600\\text{ J}$ ke reservoir dingin dan menghasilkan usaha $400\\text{ J}$. Efisiensi mesin adalah...", options: ["66,7%", "60,0%", "40,0%", "25,0%"], answer: 2, explanation: "$Q_h = 400 + 600 = 1.000\\text{ J} \\implies \\eta = (400/1.000) \\times 100\\% = 40\\%$." },
+            { q: "Luas daerah tertutup di dalam kurva siklus Carnot pada diagram $P-V$ menyatakan...", options: ["Kalor diserap ($Q_h$)", "Usaha bersih dalam satu siklus ($W$)", "Perubahan energi dalam ($\\Delta U$)", "Kapasitas kalor gas"], answer: 1, explanation: "Luas kurva siklus tertutup pada diagram $P-V$ sama dengan usaha bersih $W = \\oint P\\,dV$." },
+            { q: "Mesin Carnot A (gas monatomik) dan B (gas diatomik) bekerja pada suhu $T_h$ dan $T_c$ yang sama. Perbandingan efisiensi $\\eta_A : \\eta_B$ adalah...", options: ["5 : 7", "7 : 5", "1 : 1", "3 : 5"], answer: 2, explanation: "Efisiensi Carnot hanya bergantung pada suhu reservoir $T_h$ dan $T_c$, tidak bergantung jenis gas." }
+        ];
+
+        let activeQuizQuestions = [];
+        function generateRandomQuiz() {
+            activeQuizQuestions = [...QUIZ_BANK].sort(() => Math.random() - 0.5).slice(0, 10).map(item => ({
+                q: item.q,
+                options: item.options.map((opt, idx) => ({ text: opt, isCorrect: idx === item.answer })).sort(() => Math.random() - 0.5),
+                explanation: item.explanation
+            }));
+            const letters = ['a', 'b', 'c', 'd'];
+            const container = document.getElementById('dynamicQuizContainer');
+            container.innerHTML = activeQuizQuestions.map((item, qIdx) => `
+                <div id="quizCard-${qIdx}" class="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200 space-y-2.5 transition">
+                    <h4 class="text-xs font-bold text-slate-800 leading-snug">
+                        <span class="inline-block bg-purple-600 text-white px-2 py-0.5 rounded-md font-mono mr-1.5">${qIdx + 1}</span>${item.q}
+                    </h4>
+                    <div class="space-y-1.5 text-xs">
+                        ${item.options.map((opt, oIdx) => `
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:bg-purple-50/60 transition">
+                                <input type="radio" name="q_${qIdx}" value="${oIdx}" class="accent-purple-600 mt-0.5">
+                                <span><strong class="uppercase text-slate-500 mr-1">${letters[oIdx]}.</strong> ${opt.text}</span>
+                            </label>`).join('')}
+                    </div>
+                    <div id="quizExp-${qIdx}" class="hidden mt-2 p-2.5 rounded-xl text-[11px] leading-relaxed"></div>
+                </div>`).join('');
+            document.getElementById('quizScoreBadge').classList.add('hidden');
+            document.getElementById('quizResultBox').classList.add('hidden');
+            typesetMath([container]);
+        }
+
+        function evaluateQuiz() {
+            let correctCount = 0;
+            activeQuizQuestions.forEach((item, qIdx) => {
+                const selected = document.querySelector(`input[name="q_${qIdx}"]:checked`);
+                const card = document.getElementById(`quizCard-${qIdx}`), expBox = document.getElementById(`quizExp-${qIdx}`);
+                const correctOpt = item.options.find(o => o.isCorrect);
+                expBox.classList.remove('hidden');
+
+                if (!selected) {
+                    card.className = 'bg-amber-50/50 p-3.5 sm:p-4 rounded-2xl border border-amber-300 space-y-2.5';
+                    expBox.className = 'mt-2 p-2.5 rounded-xl text-[11px] bg-amber-100 text-amber-900';
+                    expBox.innerHTML = `<strong>⚠️ Belum dijawab.</strong> Jawaban benar: <b>${correctOpt.text}</b><br><span class="text-slate-700">${item.explanation}</span>`;
+                } else if (item.options[parseInt(selected.value, 10)].isCorrect) {
+                    correctCount++;
+                    card.className = 'bg-emerald-50/40 p-3.5 sm:p-4 rounded-2xl border border-emerald-300 space-y-2.5';
+                    expBox.className = 'mt-2 p-2.5 rounded-xl text-[11px] bg-emerald-100 text-emerald-900';
+                    expBox.innerHTML = `<strong>✅ Benar!</strong> ${item.explanation}`;
+                } else {
+                    card.className = 'bg-rose-50/40 p-3.5 sm:p-4 rounded-2xl border border-rose-300 space-y-2.5';
+                    expBox.className = 'mt-2 p-2.5 rounded-xl text-[11px] bg-rose-100 text-rose-900';
+                    expBox.innerHTML = `<strong>❌ Kurang Tepat.</strong> Jawaban benar: <b>${correctOpt.text}</b><br><span class="text-slate-700">${item.explanation}</span>`;
+                }
+            });
+
+            const finalScore = correctCount * 10;
+            document.getElementById('quizScoreBadge').classList.remove('hidden');
+            document.getElementById('scoreVal').innerText = finalScore;
+            const resBox = document.getElementById('quizResultBox');
+            resBox.classList.remove('hidden');
+
+            if (finalScore >= 80) {
+                resBox.className = 'p-4 rounded-2xl border text-xs leading-relaxed bg-emerald-50 border-emerald-300 text-emerald-900';
+                resBox.innerHTML = `<p class="font-bold text-sm text-emerald-800 mb-1">🎉 Luar Biasa! Skor: ${finalScore}/100 (${correctCount}/10 benar)</p><p>Penguasaan konsep sangat baik! Tekan <b>Acak Soal Baru</b> untuk mencoba variasi soal lainnya.</p>`;
+                confetti({ particleCount: 95, spread: 65, origin: { y: 0.7 } });
+            } else {
+                resBox.className = 'p-4 rounded-2xl border text-xs leading-relaxed bg-amber-50 border-amber-300 text-amber-900';
+                resBox.innerHTML = `<p class="font-bold text-sm text-amber-800 mb-1">📚 Skor Kamu: ${finalScore}/100 (${correctCount}/10 benar)</p><p>Pelajari pembahasan pada tiap nomor di atas lalu coba <b>Acak Soal Baru</b>.</p>`;
+            }
+            typesetMath([document.getElementById('dynamicQuizContainer'), resBox]);
+        }
+
+        // LKPD MODERN GENERATOR (MURNI HTML AGAR 100% RAPI SAAT PRINT & PDF)
+        function updatePrintLkpd() {
+            const nama = document.getElementById('lkpdNama').value || '....................................................';
+            const kelas = document.getElementById('lkpdKelas').value || '................................';
+            const kelompok = document.getElementById('lkpdKelompok').value || '................................';
+            const analisis1 = document.getElementById('lkpdAnalisis1').value || '........................................................................................................................................\n........................................................................................................................................';
+            const analisis2 = document.getElementById('lkpdAnalisis2').value || '........................................................................................................................................\n........................................................................................................................................';
+            const analisis3 = document.getElementById('lkpdAnalisis3').value || '........................................................................................................................................\n........................................................................................................................................';
+            const refleksi1 = document.getElementById('lkpdRefleksi1').value || '........................................................................................................................................\n........................................................................................................................................';
+            const refleksi2 = document.getElementById('lkpdRefleksi2').value || '........................................................................................................................................\n........................................................................................................................................';
+
+            const data = calculateCarnot();
+            const dateStr = new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+
+            const lkpdHtml = `
+                <div style="background: linear-gradient(135deg, #1e3a8a 0%, #312e81 100%); color: white; padding: 14px 18px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #fde68a;">FISIKA SMA &bull; TERMODINAMIKA &amp; MESIN KALOR</div>
+                        <h1 style="font-size: 15px; font-weight: 800; margin: 2px 0 0 0;">LEMBAR KERJA PESERTA DIDIK (LKPD)</h1>
+                        <div style="font-size: 10px; color: #dbeafe;">Eksplorasi Siklus Carnot, Usaha Gas &amp; Efisiensi Termal</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); padding: 6px 10px; border-radius: 8px; text-align: right; font-size: 9.5px;">
+                        <div style="font-weight: 700; color: #fcd34d;">Tanggal Praktikum</div>
+                        <div>${dateStr}</div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; margin-bottom: 12px;">
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 12px; font-size: 10.5px;">
+                        <div style="font-weight: 800; color: #1e3a8a; font-size: 10px; text-transform: uppercase; margin-bottom: 4px; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px;">Identitas Peserta Didik</div>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr><td style="font-weight: 700; width: 78px; padding: 1.5px 0;">Nama</td><td>: ${nama}</td></tr>
+                            <tr><td style="font-weight: 700; padding: 1.5px 0;">Kelas/Absen</td><td>: ${kelas}</td></tr>
+                            <tr><td style="font-weight: 700; padding: 1.5px 0;">Kelompok</td><td>: ${kelompok}</td></tr>
+                        </table>
+                    </div>
+                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 9px 12px; font-size: 10px; color: #1e3a8a;">
+                        <div style="font-weight: 800; text-transform: uppercase; margin-bottom: 4px; border-bottom: 1px solid #bfdbfe; padding-bottom: 2px;">🎯 Tujuan Pembelajaran</div>
+                        <ul style="margin: 0; padding-left: 14px; line-height: 1.4;">
+                            <li>Menganalisis 4 proses siklus Carnot pada diagram <i>P</i>&ndash;<i>V</i>.</li>
+                            <li>Menghitung kalor (<i>Q<sub>h</sub></i>, <i>Q<sub>c</sub></i>), usaha (<i>W</i>), dan efisiensi (&eta;).</li>
+                            <li>Menyimpulkan hubungan suhu reservoir dengan efisiensi mesin.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                        <span style="background: #1e3a8a; color: white; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 999px;">1</span>
+                        <h3 style="font-weight: 800; color: #0f172a; font-size: 11px; text-transform: uppercase; margin: 0;">Data Parameter &amp; Hasil Simulasi Mesin Carnot</h3>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
+                        <table style="width: 100%; font-size: 10px; border-collapse: collapse; border: 1px solid #cbd5e1;">
+                            <thead><tr style="background: #f1f5f9;"><th style="border: 1px solid #cbd5e1; padding: 4px 7px; text-align: left;">Parameter Input</th><th style="border: 1px solid #cbd5e1; padding: 4px 7px; text-align: right;">Nilai</th></tr></thead>
+                            <tbody>
+                                <tr><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px;">Suhu Panas (<i>T<sub>h</sub></i>)</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 700;">${state.Th} K</td></tr>
+                                <tr><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px;">Suhu Dingin (<i>T<sub>c</sub></i>)</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 700;">${state.Tc} K</td></tr>
+                                <tr><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px;">Jenis Gas Ideal</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 700;">${state.gasType === 'mono' ? 'Monatomik (&gamma; = 1,67)' : 'Diatomik (&gamma; = 1,40)'}</td></tr>
+                                <tr><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px;">Mol (<i>n</i>) &amp; Rasio (<i>r</i>)</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 700;">${state.n} mol | <i>r</i> = ${state.r.toFixed(1)}</td></tr>
+                            </tbody>
+                        </table>
+                        <table style="width: 100%; font-size: 10px; border-collapse: collapse; border: 1px solid #cbd5e1;">
+                            <thead><tr style="background: #f1f5f9;"><th style="border: 1px solid #cbd5e1; padding: 4px 7px; text-align: left;">Output Termodinamika</th><th style="border: 1px solid #cbd5e1; padding: 4px 7px; text-align: right;">Hasil Hitung</th></tr></thead>
+                            <tbody>
+                                <tr><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px;">Kalor Diserap (<i>Q<sub>h</sub></i>)</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 700; color: #be123c;">${data.Qh.toFixed(1)} J</td></tr>
+                                <tr><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px;">Kalor Terbuang (<i>Q<sub>c</sub></i>)</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 700; color: #0369a1;">${data.Qc.toFixed(1)} J</td></tr>
+                                <tr><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px;">Usaha Bersih (<i>W</i>)</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 700; color: #1d4ed8;">${data.W.toFixed(1)} J</td></tr>
+                                <tr style="background: #ecfdf5;"><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; font-weight: 800; color: #065f46;">Efisiensi Carnot (&eta;)</td><td style="border: 1px solid #cbd5e1; padding: 3.5px 7px; text-align: right; font-weight: 800; color: #065f46;">${data.eta.toFixed(2)} %</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <table style="width: 100%; font-size: 10px; border-collapse: collapse; border: 1px solid #cbd5e1; text-align: center;">
+                        <thead><tr style="background: #e0e7ff; color: #1e3a8a; font-weight: 700;"><th style="border: 1px solid #cbd5e1; padding: 4px;">Titik</th><th style="border: 1px solid #cbd5e1; padding: 4px;">Tekanan <i>P</i> (Pa)</th><th style="border: 1px solid #cbd5e1; padding: 4px;">Volume <i>V</i> (m&sup3;)</th><th style="border: 1px solid #cbd5e1; padding: 4px;">Suhu <i>T</i> (K)</th></tr></thead>
+                        <tbody style="font-family: monospace;">
+                            ${data.P.map((p, i) => `<tr><td style="border: 1px solid #cbd5e1; padding: 3px; font-weight: 700; font-family: sans-serif;">Titik ${i+1}</td><td style="border: 1px solid #cbd5e1; padding: 3px;">${p.toFixed(1)}</td><td style="border: 1px solid #cbd5e1; padding: 3px;">${data.V[i].toFixed(4)}</td><td style="border: 1px solid #cbd5e1; padding: 3px;">${data.T[i].toFixed(0)}</td></tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;">
+                    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                        <span style="background: #d97706; color: white; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 999px;">2</span>
+                        <h3 style="font-weight: 800; color: #92400e; font-size: 11px; text-transform: uppercase; margin: 0;">Pertanyaan Analisis Data</h3>
+                    </div>
+                    <div style="font-size: 10px;">
+                        <div style="margin-bottom: 6px;">
+                            <div style="font-weight: 700;">1. Bagaimana pengaruh kenaikan <i>T<sub>h</sub></i> dan penurunan <i>T<sub>c</sub></i> terhadap efisiensi (&eta;) serta luas siklus pada diagram <i>P</i>&ndash;<i>V</i>?</div>
+                            <div style="background: white; border: 1px dashed #fcd34d; border-radius: 6px; padding: 5px 8px; margin-top: 2px; white-space: pre-line;">${analisis1}</div>
+                        </div>
+                        <div style="margin-bottom: 6px;">
+                            <div style="font-weight: 700;">2. Apakah penggantian jenis gas (Monatomik vs Diatomik) pada <i>T<sub>h</sub></i> dan <i>T<sub>c</sub></i> yang sama mengubah efisiensi (&eta;)? Jelaskan besaran yang berubah!</div>
+                            <div style="background: white; border: 1px dashed #fcd34d; border-radius: 6px; padding: 5px 8px; margin-top: 2px; white-space: pre-line;">${analisis2}</div>
+                        </div>
+                        <div>
+                            <div style="font-weight: 700;">3. Mengapa kalor buang (<i>Q<sub>c</sub></i>) tidak mungkin bernilai nol (0 J) menurut Hukum II Termodinamika?</div>
+                            <div style="background: white; border: 1px dashed #fcd34d; border-radius: 6px; padding: 5px 8px; margin-top: 2px; white-space: pre-line;">${analisis3}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-left: 4px solid #059669; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                        <span style="background: #059669; color: white; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 999px;">3</span>
+                        <h3 style="font-weight: 800; color: #065f46; font-size: 11px; text-transform: uppercase; margin: 0;">Refleksi Pembelajaran &amp; Aplikasi Kontekstual</h3>
+                    </div>
+                    <div style="font-size: 10px;">
+                        <div style="margin-bottom: 6px;">
+                            <div style="font-weight: 700;">1. Konsep termodinamika apa yang paling bermakna atau baru kamu pahami setelah mengeksplorasi simulasi dan game Thermo-Duel?</div>
+                            <div style="background: white; border: 1px dashed #6ee7b7; border-radius: 6px; padding: 5px 8px; margin-top: 2px; white-space: pre-line;">${refleksi1}</div>
+                        </div>
+                        <div>
+                            <div style="font-weight: 700;">2. Mengapa pemahaman efisiensi mesin termal penting diterapkan pada teknologi sehari-hari demi penghematan energi dan lingkungan?</div>
+                            <div style="background: white; border: 1px dashed #6ee7b7; border-radius: 6px; padding: 5px 8px; margin-top: 2px; white-space: pre-line;">${refleksi2}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: center; font-size: 10px; padding-top: 4px;">
+                    <div><p style="margin: 0;">Peserta Didik,</p><div style="height: 36px;"></div><p style="font-weight: 700; text-decoration: underline; margin: 0;">${nama}</p></div>
+                    <div><p style="margin: 0;">Guru Mata Pelajaran Fisika,</p><div style="height: 36px;"></div><p style="font-weight: 700; text-decoration: underline; margin: 0;">( ........................................ )</p></div>
+                </div>`;
+
+            document.getElementById('printSheetPreview').innerHTML = lkpdHtml;
+            document.getElementById('printableWorksheet').innerHTML = lkpdHtml;
+        }
+
+        function cetakLKPDViaWindow() {
+            const lkpdContent = document.getElementById('printSheetPreview').innerHTML;
+            const printWindow = window.open('', '_blank', 'width=850,height=950');
+            if (!printWindow) { alert("Pop-up diblokir browser! Gunakan tombol 'Unduh PDF LKPD Langsung'."); return; }
+            printWindow.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>LKPD Mesin Carnot</title><style>body{font-family:'Segoe UI',Arial,sans-serif;padding:16px;margin:0;background:white;color:#0f172a}@media print{body{padding:0}@page{size:A4 portrait;margin:1cm}}</style></head><body>${lkpdContent}<script>window.onload=function(){setTimeout(function(){window.print();window.close()},500)}<\/script></body></html>`);
+            printWindow.document.close();
+        }
+
+        function unduhPDFDirect() {
+            const lkpdElement = document.getElementById('printSheetPreview');
+            const namaSiswa = (document.getElementById('lkpdNama').value || 'Siswa').replace(/[^a-zA-Z0-9]/g, '_');
+            if (typeof html2pdf !== 'undefined') {
+                html2pdf().set({ margin: [8,8,8,8], filename: `LKPD_Mesin_Carnot_${namaSiswa}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(lkpdElement).save();
+            }
+        }
+
+        function linspace(start, end, num) {
+            const arr = [], step = (end - start) / (num - 1);
+            for (let i = 0; i < num; i++) arr.push(start + step * i);
+            return arr;
+        }
+
+        // GAME ENGINE: THERMO-DUEL
+        const TARGET_TEMP = 500, MAX_TEMP = 900, MIN_TEMP = 100, TARGET_WORK = 1000;
+        let gameState = { turn: 1, isPlayerTurn: true, gameOver: false, player: { temp: 300, work: 0, insulated: false }, ai: { temp: 300, work: 0, insulated: false }, hand: [] };
+
+        const CARD_DECK = [
+            { id: 'isobarik_panas', name: 'Pemanasan Isobarik', type: 'PROSES (<i>P</i> = tetap)', cssType: 'type-process', eq: '<i>Q</i> = +300 J &nbsp;|&nbsp; <i>W</i> = +100 J', desc: 'Gas dipanaskan pada tekanan tetap. Suhu naik (+100 K) dan piston mengembang menghasilkan usaha.',
+              apply: (u, o, n) => { u.temp += 100; u.work += 100; return { formula: `<strong>[${n} — Isobarik]</strong><br>Δ<i>U</i> = (+300 J) − (+100 J) = <strong>+200 J</strong><br><span class="formula-highlight">Hasil: Suhu naik +100 K &nbsp;|&nbsp; Usaha +100 J</span>`, log: `${n} memainkan Pemanasan Isobarik: Suhu +100 K, Usaha +100 J.` }; } },
+            { id: 'isokhorik_panas', name: 'Pemanasan Isokhorik', type: 'PROSES (<i>V</i> = tetap)', cssType: 'type-process', eq: '<i>Q</i> = +200 J &nbsp;|&nbsp; <i>W</i> = 0 J', desc: 'Piston dikunci (Δ<i>V</i> = 0). Seluruh kalor menaikkan energi dalam gas (+100 K) tanpa usaha.',
+              apply: (u, o, n) => { u.temp += 100; return { formula: `<strong>[${n} — Isokhorik]</strong><br>Δ<i>U</i> = (+200 J) − 0 J = <strong>+200 J</strong><br><span class="formula-highlight">Hasil: Suhu naik +100 K &nbsp;|&nbsp; Usaha 0 J</span>`, log: `${n} mengunci piston (Isokhorik): Suhu melonjak +100 K!` }; } },
+            { id: 'isotermal_ekspansi', name: 'Ekspansi Isotermal', type: 'PROSES (<i>T</i> = tetap)', cssType: 'type-process', eq: '<i>Q</i> = +250 J &nbsp;|&nbsp; <i>W</i> = +250 J', desc: 'Suhu dijaga konstan (Δ<i>U</i> = 0). Seluruh kalor yang diserap diubah menjadi usaha (+250 J).',
+              apply: (u, o, n) => { u.work += 250; return { formula: `<strong>[${n} — Isotermal]</strong><br>Δ<i>U</i> = 0 &nbsp;➔&nbsp; <i>Q</i> = <i>W</i> = <strong>+250 J</strong><br><span class="formula-highlight">Hasil: Suhu tetap ${u.temp} K &nbsp;|&nbsp; Usaha +250 J</span>`, log: `${n} melakukan Ekspansi Isotermal: Usaha +250 J tanpa mengubah suhu.` }; } },
+            { id: 'adiabatik_ekspansi', name: 'Ekspansi Adiabatik', type: 'PROSES (<i>Q</i> = 0)', cssType: 'type-process', eq: '<i>Q</i> = 0 J &nbsp;|&nbsp; <i>W</i> = +200 J', desc: 'Gas mengembang cepat tanpa aliran kalor. Usaha diambil dari energi dalam sehingga suhu turun (−100 K).',
+              apply: (u, o, n) => { u.temp -= 100; u.work += 200; return { formula: `<strong>[${n} — Ekspansi Adiabatik]</strong><br>Δ<i>U</i> = 0 − (+200 J) = <strong>−200 J</strong><br><span class="formula-highlight">Hasil: Suhu turun −100 K &nbsp;|&nbsp; Usaha +200 J</span>`, log: `${n} melakukan Ekspansi Adiabatik: Suhu −100 K, Usaha +200 J.` }; } },
+            { id: 'adiabatik_kompresi', name: 'Kompresi Adiabatik', type: 'PROSES (<i>Q</i> = 0)', cssType: 'type-process', eq: '<i>Q</i> = 0 J &nbsp;|&nbsp; <i>W</i> = −200 J', desc: 'Gas ditekan paksa dari luar (<i>W</i> negatif). Energi dalam naik sehingga suhu meningkat +100 K.',
+              apply: (u, o, n) => { u.temp += 100; return { formula: `<strong>[${n} — Kompresi Adiabatik]</strong><br>Δ<i>U</i> = 0 − (−200 J) = <strong>+200 J</strong><br><span class="formula-highlight">Hasil: Suhu naik +100 K tanpa pemanas</span>`, log: `${n} menekan gas secara Adiabatik: Suhu naik +100 K!` }; } },
+            { id: 'hukum_nol', name: 'Kesetimbangan Termal', type: 'HUKUM KE-0', cssType: 'type-law', eq: '<i>T</i><sub>akhir</sub> = (<i>T</i><sub>A</sub> + <i>T</i><sub>B</sub>) / 2', desc: 'Menghubungkan kedua tabung lewat konduktor. Kalor mengalir spontan hingga suhu kedua tabung sama.',
+              apply: (u, o, n) => {
+                  if (o.insulated) { o.insulated = false; return { formula: `<strong>[Hukum ke-0 Terhalang]</strong><br>Dinding Adiabatik lawan memblokir kalor!<br><span class="formula-highlight">Efek: Isolator lawan kini hancur</span>`, log: `${n} mencoba Kesetimbangan Termal, terblokir Dinding Adiabatik!` }; }
+                  const eq = Math.round((u.temp + o.temp) / 2), ou = u.temp, oo = o.temp; u.temp = eq; o.temp = eq;
+                  return { formula: `<strong>[Hukum ke-0 Termodinamika]</strong><br><i>T</i><sub>akhir</sub> = (${ou} K + ${oo} K) / 2 = <strong>${eq} K</strong><br><span class="formula-highlight">Hasil: Kedua tabung setimbang di ${eq} K</span>`, log: `${n} memicu Hukum ke-0: Suhu kedua sistem menyatu di ${eq} K!` };
+              } },
+            { id: 'dinding_adiabatik', name: 'Dinding Isolator Adiabatik', type: 'HUKUM I (<i>Q</i> = 0)', cssType: 'type-law', eq: 'Isolasi Termal (1× Blokir)', desc: 'Melapisi tabung dengan isolator sempurna. Memblokir transfer kalor atau Hukum ke-0 dari lawan.',
+              apply: (u, o, n) => { u.insulated = true; return { formula: `<strong>[${n} — Isolator Adiabatik]</strong><br>Sistem diisolasi sempurna (<i>Q</i><sub>eksternal</sub> = 0)<br><span class="formula-highlight">Status: Terlindung dari 1× serangan termal</span>`, log: `${n} memasang Dinding Isolator Adiabatik!` }; } },
+            { id: 'serap_kalor_lawan', name: 'Injeksi Kalor Berlebih', type: 'SABOTASE TERMAL', cssType: 'type-sabotage', eq: '<i>Q</i><sub>lawan</sub> = +300 J &nbsp;|&nbsp; <i>W</i> = 0', desc: 'Menyuntikkan kalor ke tabung lawan pada volume tetap agar suhu lawan mendekati batas ledakan (900 K).',
+              apply: (u, o, n) => {
+                  if (o.insulated) { o.insulated = false; return { formula: `<strong>[Sabotase Diblokir]</strong><br>Dinding Adiabatik lawan menahan suntikan kalor!<br><span class="formula-highlight">Efek: Isolator lawan habis terpakai</span>`, log: `Suntikan kalor ${n} gagal menembus Dinding Adiabatik lawan!` }; }
+                  o.temp += 150; return { formula: `<strong>[${n} — Injeksi Kalor ke Lawan]</strong><br>Δ<i>U</i><sub>lawan</sub> = <strong>+300 J</strong><br><span class="formula-highlight">Hasil: Suhu lawan naik +150 K menjadi ${o.temp} K</span>`, log: `${n} menyuntikkan kalor ke tabung lawan (+150 K)!` };
+              } }
+        ];
+
+        function drawRandomCards(count) { return [...CARD_DECK].sort(() => 0.5 - Math.random()).slice(0, count); }
+
+        function initGame() {
+            gameState = { turn: 1, isPlayerTurn: true, gameOver: false, player: { temp: 300, work: 0, insulated: false }, ai: { temp: 300, work: 0, insulated: false }, hand: drawRandomCards(4) };
+            document.getElementById('end-modal').style.display = 'none';
+            document.getElementById('battle-log').innerHTML = '';
+            document.getElementById('formula-display').innerHTML = 'Pilih salah satu kartu di bawah untuk menjalankan proses termodinamika...';
+            addLog('Simulasi dimulai! Kedua tabung berada pada suhu awal 300 K (Energi Dalam U = 600 J).');
+            updateGameUI();
+        }
+
+        function addLog(text) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerText = `• ${text}`;
+            document.getElementById('battle-log').prepend(entry);
+        }
+
+        function getTempColor(t) { return t >= 650 ? '#ff3b30' : t >= 450 ? '#10b981' : t >= 250 ? '#3b82f6' : '#00d2ff'; }
+
+        function updateGameUI() {
+            document.getElementById('p-temp').innerText = `${gameState.player.temp} K`;
+            document.getElementById('p-temp').style.color = getTempColor(gameState.player.temp);
+            document.getElementById('p-u').innerText = `${gameState.player.temp * 2} J`;
+            document.getElementById('p-w').innerText = `${gameState.player.work} J`;
+            document.getElementById('p-shield').innerText = gameState.player.insulated ? '🛡️ Adiabatik (Terkunci)' : 'Diatermal (Terbuka)';
+            document.getElementById('p-shield').style.color = gameState.player.insulated ? '#ffcc00' : '#cbd5e1';
+            const pBar = document.getElementById('p-bar');
+            pBar.style.width = `${Math.min(100, Math.max(0, ((gameState.player.temp - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)) * 100))}%`;
+            pBar.style.backgroundColor = getTempColor(gameState.player.temp);
+
+            document.getElementById('ai-temp').innerText = `${gameState.ai.temp} K`;
+            document.getElementById('ai-temp').style.color = getTempColor(gameState.ai.temp);
+            document.getElementById('ai-u').innerText = `${gameState.ai.temp * 2} J`;
+            document.getElementById('ai-w').innerText = `${gameState.ai.work} J`;
+            document.getElementById('ai-shield').innerText = gameState.ai.insulated ? '🛡️ Adiabatik (Terkunci)' : 'Diatermal (Terbuka)';
+            document.getElementById('ai-shield').style.color = gameState.ai.insulated ? '#ffcc00' : '#cbd5e1';
+            const aiBar = document.getElementById('ai-bar');
+            aiBar.style.width = `${Math.min(100, Math.max(0, ((gameState.ai.temp - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)) * 100))}%`;
+            aiBar.style.backgroundColor = getTempColor(gameState.ai.temp);
+
+            document.getElementById('turn-counter').innerText = gameState.turn;
+            const turnInd = document.getElementById('turn-indicator');
+            turnInd.innerText = gameState.isPlayerTurn ? 'GILIRAN KAMU' : 'KOMPUTER BERPIKIR...';
+            turnInd.className = gameState.isPlayerTurn ? 'badge badge-player' : 'badge badge-ai';
+
+            const handContainer = document.getElementById('hand-container');
+            handContainer.innerHTML = '';
+            gameState.hand.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = `card ${(!gameState.isPlayerTurn || gameState.gameOver) ? 'disabled' : ''}`;
+                cardEl.innerHTML = `<div><span class="card-type ${card.cssType}">${card.type}</span><div class="card-title" style="margin-top:8px;">${card.name}</div></div><div class="card-eq math-expr">${card.eq}</div><div class="card-desc">${card.desc}</div>`;
+                if (gameState.isPlayerTurn && !gameState.gameOver) cardEl.onclick = () => playPlayerCard(index);
+                handContainer.appendChild(cardEl);
+            });
+        }
+
+        function checkWinCondition() {
+            let title = '', reason = '';
+            if (gameState.player.temp >= MAX_TEMP) { title = '💥 TABUNG KAMU MELEDAK!'; reason = `Suhu mencapai ${gameState.player.temp} K (batas maksimal 900 K).`; }
+            else if (gameState.player.temp <= MIN_TEMP) { title = '❄️ GAS KAMU MEMBEKU!'; reason = `Suhu turun hingga ${gameState.player.temp} K (batas minimal 100 K).`; }
+            else if (gameState.ai.temp >= MAX_TEMP) { title = '🏆 KAMU MENANG!'; reason = `Tabung lawan overheat pada ${gameState.ai.temp} K dan meledak!`; }
+            else if (gameState.ai.temp <= MIN_TEMP) { title = '🏆 KAMU MENANG!'; reason = `Suhu gas lawan anjlok hingga ${gameState.ai.temp} K dan membeku!`; }
+            else if (gameState.player.temp === TARGET_TEMP) { title = '🏆 KAMU MENANG!'; reason = `Kamu berhasil menstabilkan sistem tepat pada suhu target ${TARGET_TEMP} K!`; }
+            else if (gameState.player.work >= TARGET_WORK) { title = '🏆 KAMU MENANG!'; reason = `Kamu mengumpulkan total usaha ${gameState.player.work} J!`; }
+            else if (gameState.ai.temp === TARGET_TEMP) { title = '🤖 KOMPUTER MENANG!'; reason = `Lawan mencapai suhu target ${TARGET_TEMP} K lebih dulu.`; }
+            else if (gameState.ai.work >= TARGET_WORK) { title = '🤖 KOMPUTER MENANG!'; reason = `Lawan mengumpulkan total usaha ${gameState.ai.work} J lebih dulu.`; }
+
+            if (title) {
+                gameState.gameOver = true; updateGameUI();
+                document.getElementById('modal-title').innerText = title;
+                document.getElementById('modal-reason').innerText = reason;
+                document.getElementById('end-modal').style.display = 'flex';
+                return true;
+            }
+            return false;
+        }
+
+        function playPlayerCard(index) {
+            if (!gameState.isPlayerTurn || gameState.gameOver) return;
+            const res = gameState.hand[index].apply(gameState.player, gameState.ai, 'Sistem A');
+            document.getElementById('formula-display').innerHTML = res.formula;
+            addLog(res.log);
+            gameState.hand[index] = drawRandomCards(1)[0];
+            if (checkWinCondition()) return;
+            gameState.isPlayerTurn = false; updateGameUI();
+            setTimeout(playAITurn, 1400);
+        }
+
+        function playAITurn() {
+            if (gameState.gameOver) return;
+            let card;
+            if (gameState.ai.temp < 500) {
+                const pool = CARD_DECK.filter(c => ['isobarik_panas', 'isokhorik_panas', 'adiabatik_kompresi', 'isotermal_ekspansi'].includes(c.id));
+                card = pool[Math.floor(Math.random() * pool.length)];
+            } else if (gameState.ai.temp > 500) {
+                const pool = CARD_DECK.filter(c => ['adiabatik_ekspansi', 'hukum_nol', 'isotermal_ekspansi'].includes(c.id));
+                card = pool[Math.floor(Math.random() * pool.length)];
+            } else {
+                card = CARD_DECK[Math.floor(Math.random() * CARD_DECK.length)];
+            }
+            const res = card.apply(gameState.ai, gameState.player, 'Sistem B');
+            document.getElementById('formula-display').innerHTML = res.formula;
+            addLog(res.log);
+            if (checkWinCondition()) return;
+            gameState.turn += 1; gameState.isPlayerTurn = true; updateGameUI();
+        }
+    </script>
+</body>
+</html>
